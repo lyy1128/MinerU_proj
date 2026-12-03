@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MinerU 文档上传解析</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #121821;
+    --panel-2: #0f151d;
+    --line: #202a37;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #3ea6ff;
+    --accent-2: #22c55e;
+    --danger: #f87171;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    background: radial-gradient(1200px 600px at 20% -10%, #12233a 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 20px 72px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.ok { color: var(--accent-2); border-color: #1f5134; background: #0d1f15; }
+  .badge.warn { color: var(--warn); border-color: #5a4410; background: #1f1808; }
+
+  .panel {
+    margin-top: 22px; background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+  }
+  .drop {
+    border: 1.5px dashed #2b3a4d; border-radius: 12px; padding: 28px 18px;
+    text-align: center; color: var(--muted); cursor: pointer; transition: .15s;
+    background: #0c1219;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); background: #0d1824; }
+  .drop strong { color: var(--text); }
+  .filelist { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .filelist .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .filelist .row span:first-child { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 18px; }
+  label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+  select, input[type=text] {
+    background: #0b1118; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 10px; font-size: 13px; outline: none;
+  }
+  select:focus, input[type=text]:focus { border-color: var(--accent); }
+  .checks { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .checks label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
+
+  .actions { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
+  button.primary {
+    background: linear-gradient(180deg, #4bb0ff, #2b8fe0); color: #04121f; font-weight: 650;
+    border: 0; border-radius: 9px; padding: 11px 22px; font-size: 14px; cursor: pointer;
+  }
+  button.primary:disabled { opacity: .5; cursor: not-allowed; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .message { margin-top: 14px; font-size: 13px; white-space: pre-wrap; }
+  .message.error { color: var(--danger); }
+  .message.ok { color: var(--accent-2); }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 11px 8px; border-bottom: 1px solid #161f2a; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .name { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .state { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .state.done { color: var(--accent-2); border-color: #1f5134; background: #0d1f15; }
+  .state.failed { color: var(--danger); border-color: #5a2020; background: #1f0d0d; }
+  .state.running, .state.converting, .state.pending, .state.submitted, .state.uploading { color: var(--warn); border-color: #5a4410; background: #1f1808; }
+  .links a, button.link {
+    color: var(--accent); text-decoration: none; background: none; border: 0; padding: 0;
+    font-size: 13px; cursor: pointer; margin-right: 12px;
+  }
+  .links a:hover, button.link:hover { text-decoration: underline; }
+  .empty { color: var(--muted); font-size: 13px; padding: 26px 0; text-align: center; }
+  .err { color: var(--danger); font-size: 12px; margin-top: 2px; }
+  @media (max-width: 640px) {
+    .wrap { padding: 24px 14px 60px; }
+    thead { display: none; }
+    tr { display: block; border-bottom: 1px solid var(--line); padding: 10px 0; }
+    td { display: block; border: 0; padding: 3px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MinerU 文档上传解析</h1>
+    <span class="sub">本地文件 → MinerU API → Markdown</span>
+    <span id="modeBadge" class="badge">加载中…</span>
+  </header>
+
+  <section class="panel">
+    <div id="drop" class="drop">
+      <strong>拖拽文件到这里</strong>，或点击选择<br />
+      <span id="acceptHint" class="hint">正在读取支持的格式…</span>
+      <input id="fileInput" type="file" multiple hidden />
+    </div>
+    <div id="fileList" class="filelist"></div>
+
+    <div class="grid">
+      <label class="field">解析通道
+        <select id="provider">
+          <option value="auto">自动（推荐）</option>
+          <option value="standard">Standard（需 Token）</option>
+          <option value="agent">Agent（免 Token，≤10MB）</option>
+        </select>
+      </label>
+      <label class="field">模型版本
+        <select id="modelVersion">
+          <option value="vlm">vlm（推荐）</option>
+          <option value="pipeline">pipeline</option>
+        </select>
+      </label>
+      <label class="field">文档语言
+        <select id="language">
+          <option value="ch">ch 中英文</option>
+          <option value="ch_server">ch_server 中英日</option>
+          <option value="en">en 英文</option>
+          <option value="japan">japan 日文</option>
+          <option value="korean">korean 韩文</option>
+          <option value="chinese_cht">chinese_cht 繁体</option>
+          <option value="latin">latin 拉丁语系</option>
+          <option value="arabic">arabic 阿拉伯语系</option>
+          <option value="cyrillic">cyrillic 西里尔语系</option>
+          <option value="devanagari">devanagari 天城文</option>
+          <option value="th">th 泰文</option>
+          <option value="el">el 希腊文</option>
+        </select>
+      </label>
+      <label class="field">页码范围（可选）
+        <input id="pageRanges" type="text" placeholder="如 1-10 或 2,4-6" />
+      </label>
+      <label class="field">额外导出（可选）
+        <input id="extraFormats" type="text" placeholder="docx,html,latex" />
+      </label>
+    </div>
+
+    <div class="checks">
+      <label><input id="isOcr" type="checkbox" /> 启用 OCR</label>
+      <label><input id="enableFormula" type="checkbox" checked /> 公式识别</label>
+      <label><input id="enableTable" type="checkbox" checked /> 表格识别</label>
+    </div>
+
+    <div class="actions">
+      <button id="submit" class="primary" type="button" disabled>上传并解析</button>
+      <span class="hint" id="hint">支持 PDF、Word、PPT、图片、HTML；Standard 单文件 ≤ 200MB。</span>
+    </div>
+    <div id="message" class="message"></div>
+  </section>
+
+  <section class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:baseline;">
+      <h2 style="font-size:16px; margin:0;">解析任务</h2>
+      <span class="hint" id="refreshHint">每 3 秒自动刷新</span>
+    </div>
+    <table>
+      <thead>
+        <tr><th>文件</th><th>状态</th><th>进度</th><th>更新时间</th><th>操作</th></tr>
+      </thead>
+      <tbody id="taskBody"></tbody>
+    </table>
+    <div id="empty" class="empty">还没有任务</div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const stateLabels = {
+  uploading: "上传中", submitted: "已提交", "waiting-file": "等待文件",
+  pending: "排队中", running: "解析中", converting: "格式转换", done: "完成", failed: "失败",
+};
+let formats = null;
+let selectedFiles = [];
+let pollTimer = null;
+
+function fmtSize(bytes) {
+  if (!bytes && bytes !== 0) return "-";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+function esc(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function setMessage(text, kind) {
+  const el = $("message");
+  el.textContent = text || "";
+  el.className = "message" + (kind ? " " + kind : "");
+}
+
+async function loadFormats() {
+  try {
+    const res = await fetch("/api/v1/formats");
+    formats = await res.json();
+    const exts = Object.keys(formats.standard.extensions);
+    $("fileInput").accept = exts.map((e) => "." + e).join(",");
+    $("acceptHint").textContent =
+      "Standard: " + exts.join(" / ") +
+      "（≤" + formats.standard.max_mb + "MB）；Agent: 免 Token，≤" + formats.agent.max_mb + "MB";
+    const mode = formats.defaults.provider;
+    const badge = $("modeBadge");
+    if (formats.mock) {
+      badge.textContent = "MOCK 模式";
+      badge.className = "badge warn";
+    } else if (formats.token_configured) {
+      badge.textContent = "Standard · Token 已配置";
+      badge.className = "badge ok";
+    } else {
+      badge.textContent = "Agent · 免 Token";
+      badge.className = "badge ok";
+    }
+    $("provider").value = "auto";
+    $("modelVersion").value = formats.defaults.model_version || "vlm";
+    $("language").value = formats.defaults.language || "ch";
+    $("submit").disabled = false;
+    if (!formats.token_configured && !formats.mock) {
+      $("hint").textContent = "未配置 Token：自动使用 Agent 通道（单文件 ≤10MB、≤20 页，仅输出 Markdown）。";
+    }
+  } catch (err) {
+    setMessage("读取服务配置失败：" + err.message, "error");
+  }
+}
+
+function addFiles(list) {
+  for (const file of list) {
+    if (!selectedFiles.some((f) => f.name === file.name && f.size === file.size)) {
+      selectedFiles.push(file);
+    }
+  }
+  renderFileList();
+}
+function renderFileList() {
+  const box = $("fileList");
+  box.innerHTML = "";
+  selectedFiles.forEach((file, index) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<span title="' + esc(file.name) + '">' + esc(file.name) + "</span>" +
+      "<span>" + fmtSize(file.size) + " · <a href='#' data-i='" + index + "'>移除</a></span>";
+    row.querySelector("a").addEventListener("click", (e) => {
+      e.preventDefault();
+      selectedFiles.splice(index, 1);
+      renderFileList();
+    });
+    box.appendChild(row);
+  });
+}
+
+async function submit() {
+  if (!selectedFiles.length) return setMessage("请先选择文件。", "error");
+  const button = $("submit");
+  button.disabled = true;
+  setMessage("正在上传并提交解析任务…");
+  const form = new FormData();
+  selectedFiles.forEach((file) => form.append("files", file, file.name));
+  form.append("provider", $("provider").value);
+  form.append("model_version", $("modelVersion").value);
+  form.append("language", $("language").value);
+  form.append("is_ocr", $("isOcr").checked ? "true" : "false");
+  form.append("enable_formula", $("enableFormula").checked ? "true" : "false");
+  form.append("enable_table", $("enableTable").checked ? "true" : "false");
+  const ranges = $("pageRanges").value.trim();
+  if (ranges) form.append("page_ranges", ranges);
+  const extras = $("extraFormats").value.trim();
+  if (extras) form.append("extra_formats", extras);
+
+  try {
+    const res = await fetch("/api/v1/files/upload", { method: "POST", body: form });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = data.detail;
+      if (typeof detail === "string") throw new Error(detail);
+      if (detail && detail.errors) {
+        throw new Error(detail.errors.join("\n") +
+          (detail.supported ? "\n支持格式（" + Object.keys(detail.supported).join(" / ") + "）" : ""));
+      }
+      throw new Error("提交失败（HTTP " + res.status + "）");
+    }
+    setMessage("已提交 " + data.tasks.length + " 个任务，通道：" + data.provider, "ok");
+    selectedFiles = [];
+    renderFileList();
+    await loadTasks();
+  } catch (err) {
+    setMessage(err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function stateClass(state) { return /^[a-z-]+$/.test(state || "") ? state : ""; }
+
+function renderTasks(tasks) {
+  const body = $("taskBody");
+  body.innerHTML = "";
+  $("empty").style.display = tasks.length ? "none" : "block";
+
+  const groupStates = {};
+  tasks.forEach((task) => {
+    if (task.group_id) (groupStates[task.group_id] = groupStates[task.group_id] || []).push(task.state);
+  });
+
+  for (const task of tasks) {
+    const tr = document.createElement("tr");
+    const progress = task.total_pages
+      ? (task.extracted_pages || 0) + " / " + task.total_pages + " 页"
+      : (task.state === "done" ? "-" : "等待");
+    const links = [];
+    if (task.state === "done") {
+      links.push('<a href="' + task.markdown_url + '" target="_blank">Markdown</a>');
+      links.push('<a href="' + task.result_url + '">下载结果</a>');
+    }
+    if (task.group_id && (groupStates[task.group_id] || []).every((s) => s === "done")) {
+      links.push('<a href="' + task.merged_markdown_url + '" target="_blank">合并全文</a>');
+      links.push('<a href="' + task.merged_result_url + '">合并 Zip</a>');
+      links.push('<button class="link" data-push="' + task.id + '">推送 RAGFlow</button>');
+    } else if (!task.group_id && task.state === "done") {
+      links.push('<button class="link" data-push="' + task.id + '">推送 RAGFlow</button>');
+    }
+    if (task.state !== "done" && task.state !== "failed") {
+      links.push('<button class="link" data-refresh="' + task.id + '">刷新</button>');
+    }
+    links.push('<a href="' + task.source_url + '">原文件</a>');
+    links.push('<button class="link" data-delete="' + task.id + '">删除</button>');
+    const partTag = task.parts_total > 1
+      ? ' <span class="badge">第 ' + task.part + "/" + task.parts_total + " 部分</span>"
+      : "";
+    tr.innerHTML =
+      '<td class="name" title="' + esc(task.file_name) + '">' + esc(task.file_name) + partTag +
+        '<div class="err">' + (task.err_msg ? esc(task.err_msg) : "") + "</div></td>" +
+      '<td><span class="state ' + stateClass(task.state) + '">' +
+        esc(stateLabels[task.state] || task.state) + "</span></td>" +
+      "<td>" + esc(progress) + "</td>" +
+      "<td>" + esc((task.updated_at || "").replace("T", " ").replace("+00:00", "")) + "</td>" +
+      '<td class="links">' + links.join("") + "</td>";
+    body.appendChild(tr);
+  }
+  body.querySelectorAll("[data-refresh]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      await fetch("/api/v1/tasks/" + button.dataset.refresh + "/refresh", { method: "POST" });
+      await loadTasks();
+    });
+  });
+  body.querySelectorAll("[data-delete]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      if (!confirm("删除这条任务记录及本地原文件？")) return;
+      await fetch("/api/v1/tasks/" + button.dataset.delete, { method: "DELETE" });
+      await loadTasks();
+    });
+  });
+  body.querySelectorAll("[data-push]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const task = tasks.find((item) => item.id === button.dataset.push);
+      if (task) pushRagflow(task);
+    });
+  });
+}
+
+let ragflowConfig = null;
+
+async function loadRagflowConfig() {
+  try {
+    ragflowConfig = await (await fetch("/api/v1/ragflow/config")).json();
+  } catch (err) { /* optional */ }
+}
+
+async function pushRagflow(task) {
+  if (!ragflowConfig || !ragflowConfig.configured) {
+    alert("RAGFlow 未配置：请在 .env 设置 RAGFLOW_API_KEY（可选 RAGFLOW_DATASET_ID）。");
+    return;
+  }
+  let dataset = ragflowConfig.dataset_id || "";
+  if (!dataset) {
+    dataset = prompt("请输入 RAGFlow dataset id");
+    if (!dataset) return;
+  }
+  const url = task.group_id
+    ? "/api/v1/groups/" + task.group_id + "/ragflow"
+    : "/api/v1/tasks/" + task.id + "/ragflow";
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dataset_id: dataset }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = data.detail;
+      throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+    }
+    alert("已推送到 RAGFlow\ndocument_id: " + data.document_id +
+      (data.parse_started ? "\n已自动开始解析" : ""));
+  } catch (err) {
+    alert("推送失败：" + err.message);
+  }
+}
+
+async function loadTasks() {
+  try {
+    const res = await fetch("/api/v1/tasks?limit=100");
+    if (!res.ok) return;
+    renderTasks(await res.json());
+  } catch (err) { /* transient */ }
+}
+
+$("drop").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", (e) => addFiles(e.target.files));
+$("drop").addEventListener("dragover", (e) => {
+  e.preventDefault();
+  $("drop").classList.add("over");
+});
+$("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+$("drop").addEventListener("drop", (e) => {
+  e.preventDefault();
+  $("drop").classList.remove("over");
+  addFiles(e.dataTransfer.files);
+});
+$("submit").addEventListener("click", submit);
+
+loadFormats();
+loadRagflowConfig();
+loadTasks();
+pollTimer = setInterval(loadTasks, 3000);
+</script>
+</body>
+</html>
